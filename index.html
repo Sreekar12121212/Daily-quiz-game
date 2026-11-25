@@ -1,10 +1,195 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>index</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Daily Quiz - ten questions, one chance, and a new challenge every day.">
+  <title>Daily Quiz</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 
 <body>
+  <!-- The homepage is contained in this screen so it can be shown or hidden by the JavaScript team. -->
+  <main id="home-screen" class="screen home-screen">
+    <header class="site-header" aria-label="Main navigation">
+      <a class="brand" href="#home-screen" aria-label="Daily Quiz home">
+        <span class="brand-mark" aria-hidden="true">DQ</span>
+        <span class="brand-name">Daily Quiz</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Page sections">
+        <a href="#how-to-play">How to play</a>
+      </nav>
+    </header>
+
+    <section class="hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Today's challenge</p>
+        <h1 id="home-title">Ten questions.<br><span>One daily chance.</span></h1>
+        <p class="hero-description">
+          Test what you know with a fresh daily quiz. Choose carefully:
+          your answers are final and each correct answer earns you 10 points.
+        </p>
+
+        <button id="start-quiz-button" class="primary-button" type="button">
+          Start today's quiz
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <aside class="quiz-preview" aria-label="Today's quiz details">
+        <div class="preview-heading">
+          <span class="preview-label">Daily quiz</span>
+          <span class="preview-status">Ready</span>
+        </div>
+
+        <div class="preview-score">
+          <strong id="daily-progress-value">0</strong>
+          <span>/ 10 answered</span>
+        </div>
+
+        <div class="progress-track" aria-label="Daily progress">
+          <div id="daily-progress-bar" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="preview-stats">
+          <div>
+            <span class="stat-value" id="streak-value">0</span>
+            <span class="stat-label">day streak</span>
+          </div>
+          <div>
+            <span class="stat-value">100</span>
+            <span class="stat-label">points available</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section id="how-to-play" class="how-to-play" aria-labelledby="how-to-play-title">
+      <div class="section-heading">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-to-play-title">A quick test of your knowledge</h2>
+      </div>
+
+      <div class="step-grid">
+        <article class="step-card">
+          <span class="step-number" aria-hidden="true">01</span>
+          <h3>Answer 10 questions</h3>
+          <p>Work through a new set of four-choice questions each day.</p>
+        </article>
+
+        <article class="step-card">
+          <span class="step-number" aria-hidden="true">02</span>
+          <h3>Earn 10 points</h3>
+          <p>Get 10 points for every correct answer, up to a maximum of 100.</p>
+        </article>
+
+        <article class="step-card">
+          <span class="step-number" aria-hidden="true">03</span>
+          <h3>Try once daily</h3>
+          <p>Complete today's quiz once, review your score, and come back tomorrow.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Quiz screen structure - game behavior should be supplied by Person 1 in script.js. -->
+  <main id="quiz-screen" class="screen quiz-screen" hidden aria-labelledby="question-text">
+    <header class="quiz-header">
+      <a class="brand quiz-brand" href="#home-screen" aria-label="Return to Daily Quiz home">
+        <span class="brand-mark" aria-hidden="true">DQ</span>
+        <span class="brand-name">Daily Quiz</span>
+      </a>
+      <div class="quiz-score" aria-label="Current score">
+        <span>Score</span>
+        <strong id="quiz-score-value">0</strong>
+      </div>
+    </header>
+
+    <section class="question-area">
+      <div class="question-progress" aria-label="Quiz progress">
+        <div class="question-progress-row">
+          <p id="question-progress-text">Question <strong id="question-number">1</strong> of 10</p>
+          <p id="question-difficulty" class="difficulty-label">Easy</p>
+        </div>
+        <div class="progress-track quiz-progress-track" role="progressbar"
+             aria-valuemin="1" aria-valuemax="10" aria-valuenow="1"
+             aria-label="Question progress">
+          <div id="question-progress-bar" class="progress-fill" style="width: 10%"></div>
+        </div>
+      </div>
+
+      <article class="question-card">
+        <p class="question-category" id="question-category">Today's category</p>
+        <h1 id="question-text">Question text goes here</h1>
+
+        <div id="answer-buttons" class="answer-grid" aria-label="Answer choices">
+          <button id="answer-button-1" class="answer-button" type="button" data-answer-index="0">
+            <span class="answer-letter" aria-hidden="true">A</span>
+            <span class="answer-text">Answer option one</span>
+          </button>
+          <button id="answer-button-2" class="answer-button" type="button" data-answer-index="1">
+            <span class="answer-letter" aria-hidden="true">B</span>
+            <span class="answer-text">Answer option two</span>
+          </button>
+          <button id="answer-button-3" class="answer-button" type="button" data-answer-index="2">
+            <span class="answer-letter" aria-hidden="true">C</span>
+            <span class="answer-text">Answer option three</span>
+          </button>
+          <button id="answer-button-4" class="answer-button" type="button" data-answer-index="3">
+            <span class="answer-letter" aria-hidden="true">D</span>
+            <span class="answer-text">Answer option four</span>
+          </button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Results screen structure - final values should be supplied by Person 1. -->
+  <main id="results-screen" class="screen results-screen" hidden aria-labelledby="results-title">
+    <header class="results-header">
+      <a class="brand" href="#home-screen" aria-label="Daily Quiz home">
+        <span class="brand-mark" aria-hidden="true">DQ</span>
+        <span class="brand-name">Daily Quiz</span>
+      </a>
+    </header>
+
+    <section class="results-content">
+      <div class="results-intro">
+        <p class="eyebrow">Quiz complete</p>
+        <h1 id="results-title">Today's results</h1>
+        <p id="results-summary">You completed today's 10-question challenge.</p>
+      </div>
+
+      <div class="score-panel">
+        <p class="score-panel-label">Final score</p>
+        <div class="score-ring" aria-label="Final score out of 100">
+          <strong id="final-score">0</strong>
+          <span>/ 100</span>
+        </div>
+
+        <div class="results-stats">
+          <div class="result-stat">
+            <span id="correct-answer-count" class="result-stat-value">0</span>
+            <span class="result-stat-label">Correct answers</span>
+          </div>
+          <div class="result-stat">
+            <span id="accuracy-value" class="result-stat-value">0%</span>
+            <span class="result-stat-label">Accuracy</span>
+          </div>
+          <div class="result-stat">
+            <span id="streak-result-value" class="result-stat-value">0</span>
+            <span class="result-stat-label">Day streak</span>
+          </div>
+        </div>
+
+        <button id="return-home-button" class="primary-button result-button" type="button">
+          Return to homepage
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+  </main>
 </body>
 </html>
