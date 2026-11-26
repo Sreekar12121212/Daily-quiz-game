@@ -49,8 +49,9 @@
           <span>/ 10 answered</span>
         </div>
 
-        <div class="progress-track" aria-label="Daily progress">
-          <div id="daily-progress-bar" class="progress-fill" style="width: 0%"></div>
+        <div class="progress-track" role="progressbar" aria-label="Daily quiz progress"
+             aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+          <div id="daily-progress-bar" class="progress-fill" style="width: 0%" aria-hidden="true"></div>
         </div>
 
         <div class="preview-stats">
@@ -164,7 +165,7 @@
 
       <div class="score-panel">
         <p class="score-panel-label">Final score</p>
-        <div class="score-ring" aria-label="Final score out of 100">
+        <div class="score-ring">
           <strong id="final-score">0</strong>
           <span>/ 100</span>
         </div>
