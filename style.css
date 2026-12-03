@@ -517,6 +517,42 @@ button {
   transform: translateY(-1px);
 }
 
+.answer-button:disabled {
+  cursor: default;
+}
+
+.answer-button:disabled:not(.correct):not(.incorrect) {
+  opacity: 0.58;
+}
+
+.answer-button:disabled:not(.correct):not(.incorrect):hover {
+  border-color: var(--border);
+  background: var(--white);
+  transform: none;
+}
+
+.answer-button.correct {
+  border-color: #248153;
+  background: #e8f8ef;
+  color: #155d3c;
+}
+
+.answer-button.correct .answer-letter {
+  background: #c9efd8;
+  color: #155d3c;
+}
+
+.answer-button.incorrect {
+  border-color: #c2413b;
+  background: #fff0ef;
+  color: #8e2924;
+}
+
+.answer-button.incorrect .answer-letter {
+  background: #fbd3d0;
+  color: #8e2924;
+}
+
 .answer-button:focus-visible {
   outline: 3px solid rgba(49, 87, 213, 0.28);
   outline-offset: 3px;
