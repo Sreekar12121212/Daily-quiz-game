@@ -1,192 +1,324 @@
 "use strict";
 
 (() => {
-  const quizSets = window.DAILY_QUIZ_SETS;
-  const app = document.querySelector("#quiz-app");
-  const dateLabel = document.querySelector("#quiz-date");
-  const storageNotice = document.querySelector("#storage-notice");
+  const elements = {
+    home: document.querySelector("#home-screen"),
+    quiz: document.querySelector("#quiz-screen"),
+    results: document.querySelector("#results-screen"),
+    start: document.querySelector("#start-quiz-button"),
+    returnHome: document.querySelector("#return-home-button"),
+    question: document.querySelector("#question-text"),
+    category: document.querySelector("#question-category"),
+    difficulty: document.querySelector("#question-difficulty"),
+    questionNumber: document.querySelector("#question-number"),
+    progressText: document.querySelector("#question-progress-text"),
+    progressBar: document.querySelector("#question-progress-bar"),
+    progressTrack: document.querySelector(".quiz-progress-track"),
+    answers: [...document.querySelectorAll(".answer-button")],
+    score: document.querySelector("#quiz-score-value"),
+    homeProgress: document.querySelector("#daily-progress-value"),
+    homeProgressBar: document.querySelector("#daily-progress-bar"),
+    homeProgressTrack: document.querySelector(".quiz-preview [role='progressbar']"),
+    streak: document.querySelector("#streak-value"),
+    resultsTitle: document.querySelector("#results-title"),
+    resultsSummary: document.querySelector("#results-summary"),
+    finalScore: document.querySelector("#final-score"),
+    correctCount: document.querySelector("#correct-answer-count"),
+    accuracy: document.querySelector("#accuracy-value"),
+    resultStreak: document.querySelector("#streak-result-value")
+  };
 
-  if (!Array.isArray(quizSets) || quizSets.length === 0 || !app) {
-    app.textContent = "The quiz could not be loaded. Please refresh the page.";
+  const date = new Date();
+  const dateKey = date.toISOString().slice(0, 10);
+  const dayNumber = Math.floor(Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate()
+  ) / 86400000);
+  const streakStorageKey = "daily-quiz:streak";
+  const notice = message => {
+    console.error(`[Daily Quiz] ${message}`);
+    const target = elements.home || document.body;
+    const error = document.createElement("p");
+    error.className = "quiz-error";
+    error.setAttribute("role", "alert");
+    error.textContent = message;
+    target.prepend(error);
+  };
+
+  function isValidSet(set) {
+    return Boolean(
+      set &&
+      typeof set.id === "string" &&
+      set.id.length > 0 &&
+      Array.isArray(set.questions) &&
+      set.questions.length > 0 &&
+      set.questions.every(question =>
+        question &&
+        typeof question.text === "string" &&
+        question.text.trim().length > 0 &&
+        Array.isArray(question.choices) &&
+        question.choices.length === 4 &&
+        question.choices.every(choice => typeof choice === "string") &&
+        Number.isInteger(question.correctAnswer) &&
+        question.correctAnswer >= 0 &&
+        question.correctAnswer < question.choices.length
+      )
+    );
+  }
+
+  const allSets = window.DAILY_QUIZ_SETS;
+  if (!Array.isArray(allSets)) {
+    notice("Today's quiz could not be loaded. Please refresh the page.");
     return;
   }
 
-  const today = new Date();
-  const dateKey = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0")
-  ].join("-");
-  const dayNumber = Math.floor(
-    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000
-  );
-  const quiz = quizSets[((dayNumber % quizSets.length) + quizSets.length) % quizSets.length];
-  const storageKey = `daily-quiz:${dateKey}:${quiz.id}`;
+  const validSets = allSets.filter(isValidSet);
+  if (validSets.length !== allSets.length) {
+    console.warn("[Daily Quiz] Invalid quiz data was skipped.");
+  }
+  if (validSets.length === 0) {
+    notice("Today's quiz has no valid questions. Please try again later.");
+    return;
+  }
 
-  dateLabel.textContent = today.toLocaleDateString(undefined, {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric"
-  });
+  const quiz = validSets[dayNumber % validSets.length];
+  if (
+    !elements.home || !elements.quiz || !elements.results ||
+    !elements.start || !elements.returnHome || !elements.question ||
+    !elements.questionNumber || !elements.progressBar ||
+    elements.answers.length !== 4
+  ) {
+    notice("The quiz page is missing required elements. Please check the page setup.");
+    return;
+  }
 
+  const stateStorageKey = `daily-quiz:${dateKey}:${quiz.id}`;
   let state = {
     answers: Array(quiz.questions.length).fill(null),
     currentIndex: 0,
     completed: false
   };
-  let storageAvailable = true;
+  let streak = readStreak();
+  let advanceTimer = null;
 
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      const parsed = JSON.parse(saved);
+  function readStreak() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(streakStorageKey) || "null");
       if (
-        Array.isArray(parsed.answers) &&
-        parsed.answers.length === quiz.questions.length &&
-        parsed.answers.every((answer, index) =>
+        saved &&
+        Number.isInteger(saved.count) && saved.count >= 0 &&
+        typeof saved.lastCompletedDate === "string"
+      ) {
+        return saved;
+      }
+    } catch (error) {
+      console.warn("[Daily Quiz] Streak data could not be read.", error);
+    }
+    return { count: 0, lastCompletedDate: "" };
+  }
+
+  function loadSavedState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(stateStorageKey) || "null");
+      const validAnswers = saved &&
+        Array.isArray(saved.answers) &&
+        saved.answers.length === quiz.questions.length &&
+        saved.answers.every((answer, index) =>
           answer === null ||
           (Number.isInteger(answer) &&
             answer >= 0 &&
             answer < quiz.questions[index].choices.length)
-        ) &&
-        Number.isInteger(parsed.currentIndex) &&
-        parsed.currentIndex >= 0 &&
-        parsed.currentIndex < quiz.questions.length &&
-        typeof parsed.completed === "boolean"
+        );
+      if (
+        validAnswers &&
+        Number.isInteger(saved.currentIndex) &&
+        saved.currentIndex >= 0 &&
+        saved.currentIndex < quiz.questions.length &&
+        typeof saved.completed === "boolean"
       ) {
-        state = parsed;
+        state = saved;
       }
+    } catch (error) {
+      console.warn("[Daily Quiz] Saved quiz progress could not be read.", error);
     }
-  } catch (error) {
-    storageAvailable = false;
-    storageNotice.hidden = false;
   }
 
   function saveState() {
-    if (!storageAvailable) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
+      localStorage.setItem(stateStorageKey, JSON.stringify(state));
     } catch (error) {
-      storageAvailable = false;
-      storageNotice.hidden = false;
+      console.warn("[Daily Quiz] Quiz progress could not be saved.", error);
     }
   }
 
-  function render() {
-    app.replaceChildren();
+  function setScreen(screen) {
+    elements.home.hidden = screen !== "home";
+    elements.quiz.hidden = screen !== "quiz";
+    elements.results.hidden = screen !== "results";
+  }
 
-    if (state.completed) {
-      renderResults();
-      return;
+  function renderHome() {
+    const answered = state.completed
+      ? quiz.questions.length
+      : state.answers.filter(answer => answer !== null).length;
+    if (elements.homeProgress) elements.homeProgress.textContent = String(answered);
+    if (elements.homeProgressBar) {
+      elements.homeProgressBar.style.width = `${(answered / quiz.questions.length) * 100}%`;
     }
+    if (elements.homeProgressTrack) {
+      elements.homeProgressTrack.setAttribute("aria-valuemax", String(quiz.questions.length));
+      elements.homeProgressTrack.setAttribute("aria-valuenow", String(answered));
+    }
+    if (elements.streak) elements.streak.textContent = String(streak.count);
+    elements.start.textContent = state.completed
+      ? "View today's results"
+      : "Start today's quiz";
+  }
 
+  function renderQuestion() {
     const question = quiz.questions[state.currentIndex];
-    const questionNumber = state.currentIndex + 1;
-    const progress = document.createElement("div");
-    progress.className = "progress";
-    progress.setAttribute("role", "progressbar");
-    progress.setAttribute("aria-label", "Quiz progress");
-    progress.setAttribute("aria-valuemin", "0");
-    progress.setAttribute("aria-valuemax", String(quiz.questions.length));
-    progress.setAttribute("aria-valuenow", String(questionNumber - 1));
-
-    const progressText = document.createElement("span");
-    progressText.textContent = `Question ${questionNumber} of ${quiz.questions.length}`;
-    const progressTrack = document.createElement("div");
-    progressTrack.className = "progress-track";
-    const progressFill = document.createElement("div");
-    progressFill.className = "progress-fill";
-    progressFill.style.width = `${((questionNumber - 1) / quiz.questions.length) * 100}%`;
-    progressTrack.append(progressFill);
-    progress.append(progressText, progressTrack);
-
-    const heading = document.createElement("h2");
-    heading.id = "question-text";
-    heading.textContent = question.text;
-
-    const choices = document.createElement("div");
-    choices.className = "choices";
-    choices.setAttribute("role", "group");
-    choices.setAttribute("aria-labelledby", "question-text");
-
-    const selectedAnswer = state.answers[state.currentIndex];
-    question.choices.forEach((choice, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "choice";
-      button.textContent = choice;
-      button.disabled = selectedAnswer !== null;
-
-      if (selectedAnswer !== null && index === question.correctAnswer) {
-        button.classList.add("correct");
-      } else if (selectedAnswer === index) {
-        button.classList.add("incorrect");
-      }
-      button.addEventListener("click", () => selectAnswer(index));
-      choices.append(button);
-    });
-
-    const feedback = document.createElement("p");
-    feedback.className = "feedback";
-    feedback.setAttribute("aria-live", "polite");
-    if (selectedAnswer !== null) {
-      feedback.textContent =
-        selectedAnswer === question.correctAnswer
-          ? "Correct!"
-          : `Not quite. The correct answer is ${question.choices[question.correctAnswer]}.`;
-      feedback.classList.add(
-        selectedAnswer === question.correctAnswer ? "feedback-correct" : "feedback-incorrect"
+    const number = state.currentIndex + 1;
+    const selected = state.answers[state.currentIndex];
+    elements.question.textContent = question.text;
+    if (elements.category) {
+      elements.category.textContent =
+        typeof question.category === "string" ? question.category : "Daily challenge";
+    }
+    if (elements.difficulty) {
+      const level = Number(question.difficulty);
+      elements.difficulty.textContent = Number.isFinite(level)
+        ? level <= 3 ? "Easy" : level <= 7 ? "Medium" : "Hard"
+        : "Daily challenge";
+    }
+    elements.questionNumber.textContent = String(number);
+    if (elements.progressText) {
+      elements.progressText.replaceChildren(
+        document.createTextNode("Question "),
+        elements.questionNumber,
+        document.createTextNode(` of ${quiz.questions.length}`)
       );
     }
+    const percent = (number / quiz.questions.length) * 100;
+    elements.progressBar.style.width = `${percent}%`;
+    if (elements.progressTrack) {
+      elements.progressTrack.setAttribute("aria-valuemax", String(quiz.questions.length));
+      elements.progressTrack.setAttribute("aria-valuenow", String(number));
+    }
 
-    const nextButton = document.createElement("button");
-    nextButton.type = "button";
-    nextButton.className = "primary-button";
-    nextButton.textContent =
-      state.currentIndex === quiz.questions.length - 1 ? "See your results" : "Next question";
-    nextButton.hidden = selectedAnswer === null;
-    nextButton.addEventListener("click", goToNextQuestion);
+    elements.answers.forEach((button, index) => {
+      const text = button.querySelector(".answer-text");
+      if (text) text.textContent = question.choices[index];
+      button.dataset.answerIndex = String(index);
+      button.disabled = selected !== null;
+      button.classList.toggle("correct", selected !== null && index === question.correctAnswer);
+      button.classList.toggle("incorrect", selected === index && selected !== question.correctAnswer);
+      button.setAttribute("aria-pressed", String(selected === index));
+    });
 
-    app.append(progress, heading, choices, feedback, nextButton);
+    const correct = state.answers.reduce(
+      (count, answer, index) =>
+        count + (answer !== null && answer === quiz.questions[index].correctAnswer ? 1 : 0),
+      0
+    );
+    if (elements.score) {
+      elements.score.textContent = String(Math.round((correct / quiz.questions.length) * 100));
+    }
+    renderHome();
+
+    if (selected !== null) scheduleAdvance();
   }
 
-  function selectAnswer(answerIndex) {
-    if (state.answers[state.currentIndex] !== null) return;
-    state.answers[state.currentIndex] = answerIndex;
+  function scheduleAdvance() {
+    if (advanceTimer !== null) return;
+    advanceTimer = window.setTimeout(() => {
+      advanceTimer = null;
+      if (state.currentIndex === quiz.questions.length - 1) {
+        completeQuiz();
+      } else {
+        state.currentIndex += 1;
+        saveState();
+        renderQuestion();
+      }
+    }, 850);
+  }
+
+  function selectAnswer(index) {
+    if (
+      state.completed ||
+      state.answers[state.currentIndex] !== null ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= quiz.questions[state.currentIndex].choices.length
+    ) return;
+    state.answers[state.currentIndex] = index;
     saveState();
-    render();
+    renderQuestion();
   }
 
-  function goToNextQuestion() {
-    if (state.answers[state.currentIndex] === null) return;
-    if (state.currentIndex === quiz.questions.length - 1) {
-      state.completed = true;
-    } else {
-      state.currentIndex += 1;
+  function completeQuiz() {
+    state.completed = true;
+    if (streak.lastCompletedDate !== dateKey) {
+      const yesterday = new Date(`${dateKey}T00:00:00Z`);
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const yesterdayKey = yesterday.toISOString().slice(0, 10);
+      streak = {
+        count: streak.lastCompletedDate === yesterdayKey ? streak.count + 1 : 1,
+        lastCompletedDate: dateKey
+      };
+      try {
+        localStorage.setItem(streakStorageKey, JSON.stringify(streak));
+      } catch (error) {
+        console.warn("[Daily Quiz] Streak could not be saved.", error);
+      }
     }
     saveState();
-    render();
+    renderResults();
   }
 
   function renderResults() {
-    const score = state.answers.reduce(
-      (total, answer, index) => total + (answer === quiz.questions[index].correctAnswer ? 1 : 0),
+    const correct = state.answers.reduce(
+      (count, answer, index) =>
+        count + (answer === quiz.questions[index].correctAnswer ? 1 : 0),
       0
     );
-    const heading = document.createElement("h2");
-    heading.textContent = "That’s today’s quiz!";
-    const scoreText = document.createElement("p");
-    scoreText.className = "score";
-    scoreText.textContent = `You got ${score} out of ${quiz.questions.length} correct.`;
-    const detail = document.createElement("p");
-    detail.className = "result-detail";
-    detail.textContent =
-      score === quiz.questions.length
-        ? "Perfect score. Excellent work!"
-        : "Come back tomorrow for a new daily quiz.";
-    app.append(heading, scoreText, detail);
+    const incorrect = quiz.questions.length - correct;
+    const score = Math.round((correct / quiz.questions.length) * 100);
+    if (elements.resultsTitle) elements.resultsTitle.textContent = "Today's results";
+    if (elements.resultsSummary) {
+      elements.resultsSummary.textContent =
+        `You completed today's ${quiz.questions.length}-question challenge: ` +
+        `${correct} correct and ${incorrect} incorrect.`;
+    }
+    if (elements.finalScore) elements.finalScore.textContent = String(score);
+    if (elements.correctCount) elements.correctCount.textContent = String(correct);
+    if (elements.accuracy) elements.accuracy.textContent = `${score}%`;
+    if (elements.resultStreak) elements.resultStreak.textContent = String(streak.count);
+    renderHome();
+    setScreen("results");
   }
 
-  render();
+  elements.answers.forEach((button, index) => {
+    button.addEventListener("click", () => selectAnswer(index));
+  });
+  elements.start.addEventListener("click", () => {
+    if (state.completed) {
+      renderResults();
+    } else {
+      setScreen("quiz");
+      renderQuestion();
+    }
+  });
+  elements.returnHome.addEventListener("click", () => {
+    if (state.completed) renderHome();
+    setScreen("home");
+  });
+
+  loadSavedState();
+  renderHome();
+  if (state.completed) {
+    renderResults();
+  } else {
+    setScreen("home");
+  }
 })();
